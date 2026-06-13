@@ -1,0 +1,8 @@
+.env
+*.db
+output/
+seen.json
+fetch_state.json
+newsbot
+debug_*.txt
+newsbot.log

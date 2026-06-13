@@ -1,0 +1,717 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NewsBot Dashboard</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lightweight-charts/dist/lightweight-charts.standalone.production.js"></script>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #070a12;
+      --panel: rgba(16, 23, 38, .78);
+      --panel-strong: rgba(18, 27, 45, .94);
+      --line: rgba(148, 163, 184, .16);
+      --line-bright: rgba(125, 211, 252, .32);
+      --text: #e5edf7;
+      --muted: #8b98aa;
+      --cyan: #67e8f9;
+      --blue: #60a5fa;
+      --green: #34d399;
+      --red: #fb7185;
+      --amber: #fbbf24;
+    }
+
+    html.light {
+      color-scheme: light;
+      --bg: #f0f4f8;
+      --panel: rgba(255, 255, 255, .85);
+      --panel-strong: rgba(255, 255, 255, .96);
+      --line: rgba(100, 120, 150, .18);
+      --line-bright: rgba(37, 99, 235, .3);
+      --text: #1e293b;
+      --muted: #64748b;
+      --cyan: #0891b2;
+      --blue: #2563eb;
+      --green: #059669;
+      --red: #e11d48;
+      --amber: #d97706;
+    }
+    html.light body {
+      background: linear-gradient(180deg, #e8eef5 0%, #f0f4f8 100%);
+      color: var(--text);
+    }
+    html.light body::before { display: none; }
+    html.light .shell {
+      background: rgba(255,255,255,.9);
+      border-color: rgba(100,120,150,.2);
+      box-shadow: 0 4px 24px rgba(0,0,0,.08);
+    }
+    html.light .panel, html.light .panel-strong {
+      background: rgba(255,255,255,.9);
+      border-color: rgba(100,120,150,.18);
+    }
+    html.light .icon-btn, html.light .segmented-btn, html.light .filter-btn {
+      background: rgba(240,244,248,.9);
+      border-color: rgba(100,120,150,.22);
+      color: #334155;
+    }
+    html.light .section-label { color: #475569; }
+    html.light .ticker-pill { background: rgba(37,99,235,.08); color: #1d4ed8; border-color: rgba(37,99,235,.2); }
+    html.light .badge-crypto { background: rgba(124,58,237,.1); color: #6d28d9; }
+    html.light .badge-stock  { background: rgba(5,150,105,.1);  color: #047857; }
+
+    * { box-sizing: border-box; }
+
+    body {
+      min-height: 100vh;
+      background:
+        radial-gradient(circle at top left, rgba(14, 165, 233, .18), transparent 34rem),
+        radial-gradient(circle at 76% 8%, rgba(251, 191, 36, .12), transparent 30rem),
+        linear-gradient(180deg, #090d17 0%, var(--bg) 42%, #05070d 100%);
+      color: var(--text);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      letter-spacing: 0;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background-image:
+        linear-gradient(rgba(255, 255, 255, .025) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, .022) 1px, transparent 1px);
+      background-size: 54px 54px;
+      mask-image: linear-gradient(to bottom, rgba(0,0,0,.65), transparent 80%);
+    }
+
+    .mono { font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace; }
+    .shell {
+      border: 1px solid var(--line);
+      background: linear-gradient(180deg, rgba(15, 23, 42, .82), rgba(8, 13, 24, .88));
+      box-shadow: 0 20px 80px rgba(0, 0, 0, .34);
+      backdrop-filter: blur(18px);
+    }
+    .panel {
+      border: 1px solid var(--line);
+      background: var(--panel);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.04), 0 18px 60px rgba(0,0,0,.24);
+      backdrop-filter: blur(16px);
+    }
+    .panel-strong {
+      border: 1px solid var(--line);
+      background: var(--panel-strong);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.05);
+    }
+    .section-label {
+      color: #9aa8bc;
+      font-size: .68rem;
+      font-weight: 700;
+      letter-spacing: .18em;
+      text-transform: uppercase;
+    }
+    .icon-btn, .segmented-btn, .filter-btn {
+      border: 1px solid rgba(148, 163, 184, .16);
+      background: rgba(15, 23, 42, .68);
+      color: #b7c4d8;
+      transition: border-color .18s ease, background .18s ease, color .18s ease, transform .18s ease;
+    }
+    .icon-btn:hover, .segmented-btn:hover, .filter-btn:hover {
+      border-color: var(--line-bright);
+      background: rgba(20, 34, 56, .88);
+      color: white;
+      transform: translateY(-1px);
+    }
+    .is-active, .active-filter {
+      border-color: rgba(103, 232, 249, .48) !important;
+      background: linear-gradient(135deg, rgba(8, 145, 178, .38), rgba(37, 99, 235, .22)) !important;
+      color: white !important;
+      box-shadow: 0 0 0 1px rgba(103, 232, 249, .08), 0 12px 30px rgba(8, 145, 178, .12);
+    }
+    .ticker-pill {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 9999px;
+      font-size: .66rem;
+      font-weight: 700;
+      background: rgba(14, 165, 233, .12);
+      color: #93e8ff;
+      border: 1px solid rgba(103, 232, 249, .16);
+      margin-right: 4px;
+    }
+    .badge-crypto  { background: rgba(124, 58, 237, .14); color: #c4b5fd; border: 1px solid rgba(167, 139, 250, .22); }
+    .badge-stock   { background: rgba(16, 185, 129, .13); color: #86efac; border: 1px solid rgba(52, 211, 153, .2); }
+    .badge-general { background: rgba(148, 163, 184, .11); color: #d3dbe7; border: 1px solid rgba(148, 163, 184, .18); }
+    .price-up   { color: var(--green); }
+    .price-down { color: var(--red); }
+    .card {
+      border: 1px solid rgba(148, 163, 184, .13);
+      background: linear-gradient(180deg, rgba(15, 23, 42, .72), rgba(11, 18, 31, .78));
+      transition: transform .18s ease, border-color .18s ease, background .18s ease;
+    }
+    .card:hover {
+      transform: translateY(-2px);
+      border-color: rgba(103, 232, 249, .32);
+      background: linear-gradient(180deg, rgba(20, 32, 52, .9), rgba(13, 21, 36, .92));
+    }
+    .input-dark {
+      border: 1px solid rgba(148, 163, 184, .18);
+      background: rgba(3, 7, 18, .58);
+      color: white;
+      outline: none;
+    }
+    .input-dark:focus {
+      border-color: rgba(103, 232, 249, .58);
+      box-shadow: 0 0 0 3px rgba(103, 232, 249, .08);
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .spin { animation: spin 1s linear infinite; }
+  </style>
+</head>
+<body class="text-sm">
+
+<div class="relative mx-auto max-w-7xl px-4 py-5 sm:px-6 lg:px-8">
+  <header class="shell rounded-lg px-4 py-4 sm:px-5">
+    <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+      <div class="flex items-center gap-4">
+        <div class="flex h-11 w-11 items-center justify-center rounded-lg border border-cyan-300/20 bg-cyan-300/10 text-cyan-200">
+          <span class="mono text-lg font-black">N</span>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-xl font-semibold tracking-tight text-white">NewsBot</h1>
+            <span id="status-dot" class="h-2 w-2 rounded-full bg-slate-500"></span>
+          </div>
+          <p class="mt-1 text-xs text-slate-400">Market intelligence, compressed for fast scanning.</p>
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center gap-2 text-xs text-slate-400">
+        <select id="digest-select" onchange="loadDigest(this.value)"
+          class="icon-btn rounded-md px-3 py-2 font-semibold mono text-xs cursor-pointer">
+          <option value="">Latest</option>
+        </select>
+        <span id="last-updated" class="rounded-md border border-slate-700/70 bg-black/20 px-3 py-2 mono">--</span>
+        <span id="article-count" class="rounded-md border border-cyan-300/20 bg-cyan-300/10 px-3 py-2 font-semibold text-cyan-100">0 articles</span>
+        <button onclick="refresh()" class="icon-btn rounded-md px-3 py-2 font-semibold">Refresh</button>
+        <button onclick="toggleTheme()" id="theme-btn" class="icon-btn rounded-md px-3 py-2 font-semibold">☀️ Light</button>
+        <button onclick="toggleSettings()" class="icon-btn rounded-md px-3 py-2 font-semibold">Settings</button>
+      </div>
+    </div>
+  </header>
+
+  <div id="settings-panel" class="panel mt-3 hidden rounded-lg px-4 py-4">
+    <div class="flex max-w-xl flex-wrap items-center gap-3">
+      <label class="text-xs font-medium text-slate-400">Fetch interval</label>
+      <input id="interval-input" type="number" min="1" max="24" value="3"
+        class="input-dark h-9 w-20 rounded-md px-3 text-sm" />
+      <span class="text-xs text-slate-500">hours</span>
+      <button onclick="saveSchedule()" class="rounded-md border border-cyan-300/30 bg-cyan-400/15 px-3 py-2 text-xs font-semibold text-cyan-100 hover:bg-cyan-400/20">Save</button>
+      <span id="schedule-msg" class="text-xs text-slate-500"></span>
+    </div>
+  </div>
+
+  <main class="py-6">
+    <section class="grid gap-4 lg:grid-cols-[1.05fr_.95fr]">
+      <div class="panel rounded-lg p-4">
+        <div class="mb-4 flex items-center justify-between">
+          <h2 class="section-label">Markets</h2>
+          <span class="mono text-[11px] text-slate-500">Live snapshot</span>
+        </div>
+        <!-- DXY -->
+        <div id="dxy-section" class="hidden mb-3 panel-strong rounded-lg p-3 flex items-center gap-4">
+          <div class="text-xs font-bold uppercase tracking-[.16em] text-yellow-400">💵 DXY</div>
+          <div id="dxy-card"></div>
+        </div>
+        <div class="grid gap-3 sm:grid-cols-2">
+          <div class="panel-strong rounded-lg p-3">
+            <div class="mb-3 flex items-center justify-between">
+              <div class="text-xs font-bold uppercase tracking-[.16em] text-slate-300">Stocks</div>
+              <span class="h-1.5 w-1.5 rounded-full bg-emerald-400"></span>
+            </div>
+            <div id="stocks-grid" class="grid grid-cols-3 gap-2"></div>
+          </div>
+          <div class="panel-strong rounded-lg p-3">
+            <div class="mb-3 flex items-center justify-between">
+              <div class="text-xs font-bold uppercase tracking-[.16em] text-slate-300">Crypto</div>
+              <span class="h-1.5 w-1.5 rounded-full bg-violet-400"></span>
+            </div>
+            <div id="crypto-grid" class="grid grid-cols-2 gap-2"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel rounded-lg p-4">
+        <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="section-label">Price History</h2>
+            <div id="chart-title" class="mt-1 text-xs text-slate-400">BTC - 30 days</div>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="loadChart('BTC')"  class="chart-btn segmented-btn is-active rounded-md px-3 py-1.5 text-xs font-semibold">BTC</button>
+            <button onclick="loadChart('ETH')"  class="chart-btn segmented-btn rounded-md px-3 py-1.5 text-xs font-semibold">ETH</button>
+            <button onclick="loadChart('NVDA')" class="chart-btn segmented-btn rounded-md px-3 py-1.5 text-xs font-semibold">NVDA</button>
+            <button onclick="loadChart('AAPL')" class="chart-btn segmented-btn rounded-md px-3 py-1.5 text-xs font-semibold">AAPL</button>
+            <button onclick="loadChart('TSLA')" class="chart-btn segmented-btn rounded-md px-3 py-1.5 text-xs font-semibold">TSLA</button>
+            <button onclick="loadChart('SPY')"  class="chart-btn segmented-btn rounded-md px-3 py-1.5 text-xs font-semibold">SPY</button>
+            <button onclick="loadFGChart('stock')"  class="chart-btn segmented-btn rounded-md px-3 py-1.5 text-xs font-semibold">Stock F&G</button>
+            <button onclick="loadFGChart('crypto')" class="chart-btn segmented-btn rounded-md px-3 py-1.5 text-xs font-semibold">Crypto F&G</button>
+          </div>
+        </div>
+        <div class="rounded-lg border border-slate-700/60 bg-black/20 p-2">
+          <div id="price-chart" style="height:300px;"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="fg-section" class="mt-4 hidden">
+      <h2 class="section-label mb-3">Fear &amp; Greed</h2>
+      <div id="fg-panel" class="grid grid-cols-1 gap-4 sm:grid-cols-2"></div>
+    </section>
+
+    <section id="crypto-metrics-section" class="mt-4 hidden">
+      <h2 class="section-label mb-3">Crypto Metrics</h2>
+      <div id="crypto-metrics-panel" class="space-y-3"></div>
+    </section>
+
+    <section id="analysis-section" class="mt-4 hidden">
+      <h2 class="section-label mb-3">AI Analysis</h2>
+      <div id="analysis-panels" class="grid grid-cols-1 gap-4"></div>
+    </section>
+
+    <section class="panel mt-4 rounded-lg p-4">
+      <div class="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="section-label mr-1">News Flow</span>
+          <button onclick="setFilter('all')"     id="filter-all"     class="filter-btn active-filter rounded-full px-3 py-1.5 text-xs font-semibold">All</button>
+          <button onclick="setFilter('crypto')"  id="filter-crypto"  class="filter-btn rounded-full px-3 py-1.5 text-xs font-semibold">Crypto</button>
+          <button onclick="setFilter('stock')"   id="filter-stock"   class="filter-btn rounded-full px-3 py-1.5 text-xs font-semibold">Stock</button>
+          <button onclick="setFilter('general')" id="filter-general" class="filter-btn rounded-full px-3 py-1.5 text-xs font-semibold">General</button>
+        </div>
+        <input id="search" onkeyup="renderArticles()" type="text" placeholder="Search title, source, ticker"
+          class="input-dark h-10 w-full rounded-md px-3 text-xs placeholder-slate-500 lg:w-72" />
+      </div>
+
+      <div id="articles-list" class="space-y-2"></div>
+      <div id="no-results" class="hidden py-12 text-center text-slate-500">No articles found.</div>
+      <div id="loading" class="py-12 text-center text-slate-500">
+        <span class="spin inline-block">⟳</span> Loading...
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+let allArticles = [];
+let currentFilter = 'all';
+
+function fgGauge(item) {
+  const score = Math.min(100, Math.max(0, item.score));
+  const r = 80, cx = 100, cy = 100;
+  const angle = (score / 100) * 180 - 180;
+  const rad = angle * Math.PI / 180;
+  const nx = cx + r * Math.cos(rad);
+  const ny = cy + r * Math.sin(rad);
+
+  const color = score <= 25 ? '#fb7185'
+              : score <= 45 ? '#fb923c'
+              : score <= 55 ? '#fbbf24'
+              : score <= 75 ? '#86efac'
+              : '#34d399';
+
+  const ratingColor = score <= 25 ? 'text-rose-300'
+                    : score <= 45 ? 'text-orange-300'
+                    : score <= 55 ? 'text-amber-300'
+                    : score <= 75 ? 'text-emerald-200'
+                    : 'text-emerald-300';
+
+  return `
+    <div class="panel rounded-lg p-4 flex flex-col items-center">
+      <div class="section-label mb-2">${escapeHTML(item.label)}</div>
+      <svg viewBox="0 0 200 130" width="200" height="130">
+        <path d="M 20 100 A 80 80 0 0 1 180 100" fill="none" stroke="rgba(148,163,184,.18)" stroke-width="16" stroke-linecap="round"/>
+        <path d="M 20 100 A 80 80 0 0 1 57 37"   fill="none" stroke="#fb7185" stroke-width="16" stroke-linecap="butt" opacity="0.72"/>
+        <path d="M 57 37 A 80 80 0 0 1 100 20"   fill="none" stroke="#fb923c" stroke-width="16" stroke-linecap="butt" opacity="0.72"/>
+        <path d="M 100 20 A 80 80 0 0 1 143 37"  fill="none" stroke="#fbbf24" stroke-width="16" stroke-linecap="butt" opacity="0.72"/>
+        <path d="M 143 37 A 80 80 0 0 1 180 100" fill="none" stroke="#34d399" stroke-width="16" stroke-linecap="butt" opacity="0.72"/>
+        <line x1="100" y1="100" x2="${nx.toFixed(1)}" y2="${ny.toFixed(1)}"
+              stroke="${color}" stroke-width="3" stroke-linecap="round"/>
+        <circle cx="100" cy="100" r="5" fill="${color}"/>
+        <text x="100" y="122" text-anchor="middle" fill="white" font-size="20" font-weight="800" font-family="monospace">${Math.round(score)}</text>
+      </svg>
+      <div class="text-sm font-semibold ${ratingColor} mt-1">${escapeHTML(item.rating || '')}</div>
+    </div>`;
+}
+
+function cryptoMetricsCard(c) {
+  const priceColor = c.change_24h >= 0 ? 'price-up' : 'price-down';
+  const priceSign = c.change_24h >= 0 ? '+' : '';
+  const fgColor = c.fear_greed >= 75 ? 'text-rose-300' : c.fear_greed <= 25 ? 'text-emerald-300' : 'text-amber-300';
+  const frColor = c.funding_rate > 0 ? 'text-rose-300' : c.funding_rate < 0 ? 'text-emerald-300' : 'text-slate-400';
+
+  const metric = (label, value, cls='text-white') =>
+    `<div class="rounded-lg border border-slate-700/60 bg-black/20 p-3">
+      <div class="mb-1 text-[11px] font-semibold uppercase tracking-[.14em] text-slate-500">${label}</div>
+      <div class="mono text-sm font-bold ${cls}">${value}</div>
+    </div>`;
+
+  const oi = c.open_interest_usd > 0 ? '$' + (c.open_interest_usd / 1e9).toFixed(2) + 'B' : '--';
+  const fr = c.funding_rate !== 0 ? (c.funding_rate > 0 ? '+' : '') + c.funding_rate.toFixed(4) + '%' : '--';
+  const fg = c.fear_greed > 0 ? `${c.fear_greed} <span class="text-xs font-normal">${c.fear_greed_text}</span>` : '--';
+
+  const cols = c.fear_greed > 0 ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3';
+  const fgCell = c.fear_greed > 0 ? metric('Fear & Greed', fg, fgColor) : '';
+
+  return `
+    <div class="panel rounded-lg p-4">
+      <div class="section-label mb-3 text-cyan-200">${c.symbol}</div>
+      <div class="grid ${cols} gap-3">
+        ${metric(c.symbol + ' Price', `$${c.price.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})} <span class="text-xs ${priceColor}">${priceSign}${c.change_24h.toFixed(2)}%</span>`)}
+        ${metric('Funding Rate', fr, frColor)}
+        ${metric('Open Interest', oi)}
+        ${fgCell}
+      </div>
+    </div>`;
+}
+
+function analysisCard(m) {
+  const sentimentColor = { bullish: 'text-emerald-300', bearish: 'text-rose-300', neutral: 'text-slate-400' };
+  const sentimentLabel = { bullish: 'Bullish', bearish: 'Bearish', neutral: 'Neutral' };
+  const cls = sentimentColor[m.sentiment] || 'text-slate-400';
+  const label = sentimentLabel[m.sentiment] || m.sentiment || 'Neutral';
+  const hlEN = (m.highlights_en || []).map(h => `<li>${escapeHTML(h)}</li>`).join('');
+  const hlZH = (m.highlights_zh || []).map(h => `<li>${escapeHTML(h)}</li>`).join('');
+  return `
+    <div class="panel rounded-lg p-4">
+      <div class="mb-4 flex items-center justify-between">
+        <span class="section-label text-cyan-200">${escapeHTML(m.model)}</span>
+        <span class="${cls} rounded-full border border-current/20 bg-current/10 px-2 py-1 text-xs font-semibold">${label}</span>
+      </div>
+      <div class="grid gap-4 md:grid-cols-2">
+        <div>
+          <div class="section-label mb-2">English</div>
+          <p class="mb-3 text-sm leading-relaxed text-slate-200">${escapeHTML(m.summary_en || '')}</p>
+          <ul class="list-disc space-y-1 pl-4 text-sm leading-relaxed text-slate-300">${hlEN}</ul>
+        </div>
+        <div>
+          <div class="section-label mb-2">繁體中文</div>
+          <p class="mb-3 text-sm leading-relaxed text-slate-200">${escapeHTML(m.summary_zh || '')}</p>
+          <ul class="list-disc space-y-1 pl-4 text-sm leading-relaxed text-slate-300">${hlZH}</ul>
+        </div>
+      </div>
+    </div>`;
+}
+
+function quoteCard(q) {
+  const up = q.change_pct >= 0;
+  const sign = up ? '+' : '';
+  const cls  = up ? 'price-up' : 'price-down';
+  const arrow = up ? '▲' : '▼';
+  return `
+    <div class="rounded-lg border border-slate-700/60 bg-black/20 p-3">
+      <div class="mono text-xs font-bold text-slate-300">${q.symbol}</div>
+      <div class="mono mt-1 text-base font-semibold text-white">$${q.price.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}</div>
+      <div class="${cls} mono mt-1 text-xs">${arrow} ${sign}${q.change_pct.toFixed(2)}%</div>
+    </div>`;
+}
+
+function badgeHTML(type) {
+  const map = { crypto: ['badge-crypto','Crypto'], stock: ['badge-stock','Stock'], general: ['badge-general','General'] };
+  const [cls, label] = map[type] || map.general;
+  return `<span class="rounded-full px-2 py-0.5 text-[11px] font-bold uppercase tracking-[.12em] ${cls}">${label}</span>`;
+}
+
+function tickerPills(tickers) {
+  if (!tickers || !tickers.length) return '';
+  return tickers.map(t => `<span class="ticker-pill mono">${t}</span>`).join('');
+}
+
+function articleCard(a) {
+  const date = new Date(a.published_at).toLocaleString(undefined, {month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
+  const summary = a.summary ? `<p class="mt-2 text-xs leading-relaxed text-slate-400">${escapeHTML(stripHTML(a.summary))}</p>` : '';
+  return `
+    <article class="card rounded-lg px-4 py-3">
+      <div class="flex items-start gap-3">
+        <div class="pt-0.5">${badgeHTML(a.asset_type)}</div>
+        <div class="min-w-0 flex-1">
+          <a href="${a.url}" target="_blank" rel="noopener"
+             class="block text-sm font-semibold leading-snug text-slate-100 hover:text-cyan-200">
+            ${escapeHTML(a.title)}
+          </a>
+          ${summary}
+          <div class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 text-xs text-slate-500">
+            <span class="font-medium text-slate-300">${escapeHTML(a.source)}</span>
+            <span class="mono">${date}</span>
+            <span>${tickerPills(a.tickers)}</span>
+          </div>
+        </div>
+      </div>
+    </article>`;
+}
+
+function escapeHTML(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function stripHTML(s) {
+  return String(s).replace(/<[^>]*>/g, '').replace(/&nbsp;/g,' ').replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').trim();
+}
+
+function setFilter(f) {
+  currentFilter = f;
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active-filter'));
+  const btn = document.getElementById('filter-' + f);
+  btn.classList.add('active-filter');
+  renderArticles();
+}
+
+function renderArticles() {
+  const query = (document.getElementById('search').value || '').toLowerCase();
+  let items = allArticles;
+  if (currentFilter !== 'all') items = items.filter(a => a.asset_type === currentFilter);
+  if (query) items = items.filter(a =>
+    a.title.toLowerCase().includes(query) ||
+    (a.source||'').toLowerCase().includes(query) ||
+    (a.tickers||[]).some(t => t.toLowerCase().includes(query))
+  );
+
+  const list = document.getElementById('articles-list');
+  const none = document.getElementById('no-results');
+  if (!items.length) {
+    list.innerHTML = '';
+    none.classList.remove('hidden');
+  } else {
+    none.classList.add('hidden');
+    list.innerHTML = items.map(articleCard).join('');
+  }
+}
+
+function renderDigest(d) {
+  allArticles = (d.articles || []).sort((a,b) => new Date(b.published_at) - new Date(a.published_at));
+  document.getElementById('article-count').textContent = allArticles.length + ' articles';
+  document.getElementById('last-updated').textContent = new Date(d.created_at).toLocaleString(undefined,{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
+  document.getElementById('status-dot').className = 'h-2 w-2 rounded-full bg-emerald-400';
+
+  const stocks = (d.market && d.market.stocks) || [];
+  const crypto = (d.market && d.market.crypto) || [];
+  document.getElementById('stocks-grid').innerHTML = stocks.map(quoteCard).join('');
+  document.getElementById('crypto-grid').innerHTML = crypto.map(quoteCard).join('');
+
+  if (d.market && d.market.dxy) {
+    document.getElementById('dxy-section').classList.remove('hidden');
+    const dxy = d.market.dxy;
+    const up = dxy.change_pct >= 0;
+    document.getElementById('dxy-card').innerHTML =
+      `<span class="font-bold text-white">${dxy.price.toFixed(2)}</span>
+       <span class="ml-2 text-xs ${up ? 'price-up' : 'price-down'}">${up?'+':''}${dxy.change_pct.toFixed(2)}%</span>
+       <span class="ml-3 text-xs text-slate-500">${up ? '↑ USD強' : '↓ USD弱'}</span>`;
+  }
+
+  const fgItems = [];
+  if (d.stock_fear_greed && d.stock_fear_greed.score > 0)
+    fgItems.push({label: 'US Stock Market', score: d.stock_fear_greed.score, rating: d.stock_fear_greed.rating});
+  if (d.crypto_stats)
+    d.crypto_stats.forEach(c => { if (c.fear_greed > 0) fgItems.push({label: 'Crypto Market', score: c.fear_greed, rating: c.fear_greed_text}); });
+  if (fgItems.length > 0) {
+    document.getElementById('fg-section').classList.remove('hidden');
+    document.getElementById('fg-panel').innerHTML = fgItems.map(fgGauge).join('');
+  }
+
+  if (d.crypto_stats && d.crypto_stats.length > 0) {
+    document.getElementById('crypto-metrics-section').classList.remove('hidden');
+    document.getElementById('crypto-metrics-panel').innerHTML = d.crypto_stats.map(cryptoMetricsCard).join('');
+  }
+
+  if (d.analysis && d.analysis.models && d.analysis.models.length > 0) {
+    document.getElementById('analysis-section').classList.remove('hidden');
+    document.getElementById('analysis-panels').innerHTML = d.analysis.models.map(analysisCard).join('');
+  }
+
+  renderArticles();
+}
+
+async function loadDigestList() {
+  try {
+    const resp = await fetch('/api/digests');
+    const digests = await resp.json();
+    const sel = document.getElementById('digest-select');
+    sel.innerHTML = '<option value="">Latest</option>';
+    (digests || []).forEach(d => {
+      const date = new Date(d.created_at).toLocaleString(undefined, {month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
+      const opt = document.createElement('option');
+      opt.value = d.id;
+      opt.textContent = date + ' (' + (d.total_count||0) + ')';
+      sel.appendChild(opt);
+    });
+  } catch {}
+}
+
+async function loadDigest(id) {
+  if (!id) { refresh(); return; }
+  try {
+    const resp = await fetch('/api/digests');
+    const digests = await resp.json();
+    const d = (digests||[]).find(x => x.id === id);
+    if (d) renderDigest(d);
+  } catch {}
+}
+
+async function refresh() {
+  document.getElementById('loading').classList.remove('hidden');
+  document.getElementById('articles-list').innerHTML = '';
+  document.getElementById('no-results').classList.add('hidden');
+
+  try {
+    const resp = await fetch('/api/latest');
+    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+    const d = await resp.json();
+
+    renderDigest(d);
+  } catch(e) {
+    document.getElementById('status-dot').className = 'h-2 w-2 rounded-full bg-rose-400';
+    document.getElementById('articles-list').innerHTML =
+      `<div class="py-10 text-center text-rose-300">Failed to load: ${escapeHTML(e.message)}</div>`;
+  } finally {
+    document.getElementById('loading').classList.add('hidden');
+  }
+}
+
+let priceChart = null;
+let priceSeries = null;
+
+function initChart() {
+  const container = document.getElementById('price-chart');
+  priceChart = LightweightCharts.createChart(container, {
+    layout: { background: { color: 'transparent' }, textColor: '#94a3b8' },
+    grid: { vertLines: { color: 'rgba(148,163,184,.09)' }, horzLines: { color: 'rgba(148,163,184,.09)' } },
+    crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
+    rightPriceScale: { borderColor: 'rgba(148,163,184,.18)' },
+    timeScale: { borderColor: 'rgba(148,163,184,.18)', timeVisible: true },
+    width: container.clientWidth,
+    height: 300,
+  });
+  window.addEventListener('resize', () => {
+    priceChart.applyOptions({ width: container.clientWidth });
+  });
+}
+
+async function loadChart(symbol, btn) {
+  document.querySelectorAll('.chart-btn').forEach(b => b.classList.remove('is-active'));
+  const activeBtn = btn || (event && event.target);
+  if (activeBtn) activeBtn.classList.add('is-active');
+
+  document.getElementById('chart-title').textContent = symbol + ' - 30 days';
+  const resp = await fetch(`/api/history/price?symbol=${symbol}`);
+  const points = await resp.json();
+  if (!points || !points.length) {
+    document.getElementById('chart-title').textContent = symbol + ' - no data yet, fetch first';
+    return;
+  }
+
+  priceChart.applyOptions({ rightPriceScale: { autoScale: true } });
+  if (priceSeries) priceChart.removeSeries(priceSeries);
+  priceSeries = priceChart.addAreaSeries({
+    lineColor: '#67e8f9',
+    topColor: 'rgba(103,232,249,0.30)',
+    bottomColor: 'rgba(103,232,249,0)',
+    lineWidth: 2,
+  });
+  priceSeries.setData(points.map(p => ({ time: p.time, value: p.price })));
+  priceChart.timeScale().fitContent();
+}
+
+async function loadFGChart(source, btn) {
+  document.querySelectorAll('.chart-btn').forEach(b => b.classList.remove('is-active'));
+  const activeBtn = btn || (event && event.target);
+  if (activeBtn) activeBtn.classList.add('is-active');
+
+  const label = source === 'stock' ? 'Stock Fear & Greed' : 'Crypto Fear & Greed';
+  document.getElementById('chart-title').textContent = label + ' - 30 days';
+  const resp = await fetch(`/api/history/feargreed?source=${source}`);
+  const points = await resp.json();
+  if (!points || !points.length) {
+    document.getElementById('chart-title').textContent = label + ' - no data yet, fetch first';
+    return;
+  }
+
+  if (priceSeries) priceChart.removeSeries(priceSeries);
+  priceSeries = priceChart.addLineSeries({
+    color: '#fbbf24',
+    lineWidth: 2,
+    priceScaleId: 'right',
+  });
+  priceSeries.setData(points.map(p => ({ time: p.time, value: p.score })));
+  priceChart.applyOptions({ rightPriceScale: { autoScale: false, minimum: 0, maximum: 100 } });
+  priceChart.timeScale().fitContent();
+}
+
+function toggleTheme() {
+  const isLight = document.documentElement.classList.toggle('light');
+  document.getElementById('theme-btn').textContent = isLight ? '🌙 Dark' : '☀️ Light';
+  localStorage.setItem('theme', isLight ? 'light' : 'dark');
+  // Update chart colors
+  if (priceChart) {
+    priceChart.applyOptions({
+      layout: { background: { color: isLight ? '#ffffff' : '#1e293b' }, textColor: isLight ? '#334155' : '#94a3b8' },
+      grid: { vertLines: { color: isLight ? '#e2e8f0' : '#334155' }, horzLines: { color: isLight ? '#e2e8f0' : '#334155' } },
+    });
+  }
+}
+
+// Restore saved theme
+(function() {
+  const saved = localStorage.getItem('theme');
+  if (saved === 'light') {
+    document.documentElement.classList.add('light');
+    document.addEventListener('DOMContentLoaded', () => {
+      const btn = document.getElementById('theme-btn');
+      if (btn) btn.textContent = '🌙 Dark';
+    });
+  }
+})();
+
+function toggleSettings() {
+  const p = document.getElementById('settings-panel');
+  p.classList.toggle('hidden');
+}
+
+async function saveSchedule() {
+  const hours = parseInt(document.getElementById('interval-input').value);
+  const msg = document.getElementById('schedule-msg');
+  if (isNaN(hours) || hours < 1 || hours > 24) {
+    msg.textContent = 'Must be 1-24 hours.';
+    msg.className = 'text-xs text-rose-300';
+    return;
+  }
+  try {
+    await fetch('/api/schedule', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({interval_hours: hours}),
+    });
+    msg.textContent = 'Saved. Takes effect on next cycle.';
+    msg.className = 'text-xs text-emerald-300';
+  } catch(e) {
+    msg.textContent = 'Failed to save.';
+    msg.className = 'text-xs text-rose-300';
+  }
+}
+
+async function loadSchedule() {
+  try {
+    const resp = await fetch('/api/schedule');
+    const s = await resp.json();
+    document.getElementById('interval-input').value = s.interval_hours || 3;
+  } catch {}
+}
+
+refresh();
+loadSchedule();
+loadDigestList();
+initChart();
+loadChart('BTC', document.querySelector('.chart-btn'));
+setInterval(refresh, 5 * 60 * 1000);
+</script>
+</body>
+</html>
