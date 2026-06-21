@@ -2,6 +2,7 @@ package store
 
 import (
 	"database/sql"
+	"encoding/json"
 	"time"
 
 	_ "modernc.org/sqlite"
@@ -46,6 +47,14 @@ func (s *DB) migrate() error {
 			ts     INTEGER NOT NULL
 		);
 		CREATE INDEX IF NOT EXISTS idx_fg_source_ts ON fear_greed_history(source, ts);
+
+		CREATE TABLE IF NOT EXISTS analysis_history (
+			id            INTEGER PRIMARY KEY AUTOINCREMENT,
+			ts            INTEGER NOT NULL,
+			article_count INTEGER NOT NULL DEFAULT 0,
+			models_json   TEXT NOT NULL
+		);
+		CREATE INDEX IF NOT EXISTS idx_analysis_ts ON analysis_history(ts);
 	`)
 	return err
 }
@@ -98,6 +107,48 @@ func (s *DB) GetPriceHistory(symbol string, days int) ([]PricePoint, error) {
 		points = append(points, p)
 	}
 	return points, nil
+}
+
+type AnalysisRecord struct {
+	ID           int64       `json:"id"`
+	Time         int64       `json:"time"`
+	ArticleCount int         `json:"article_count"`
+	Models       interface{} `json:"models"` // []models.ModelAnalysis, stored as raw JSON
+}
+
+func (s *DB) SaveAnalysis(articleCount int, models interface{}) error {
+	b, err := json.Marshal(models)
+	if err != nil {
+		return err
+	}
+	_, err = s.db.Exec(
+		`INSERT INTO analysis_history (ts, article_count, models_json) VALUES (?, ?, ?)`,
+		time.Now().Unix(), articleCount, string(b),
+	)
+	return err
+}
+
+func (s *DB) GetAnalysisHistory(days int) ([]AnalysisRecord, error) {
+	cutoff := time.Now().AddDate(0, 0, -days).Unix()
+	rows, err := s.db.Query(
+		`SELECT id, ts, article_count, models_json FROM analysis_history WHERE ts>=? ORDER BY ts DESC`,
+		cutoff,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var records []AnalysisRecord
+	for rows.Next() {
+		var r AnalysisRecord
+		var raw string
+		rows.Scan(&r.ID, &r.Time, &r.ArticleCount, &raw)
+		var models interface{}
+		json.Unmarshal([]byte(raw), &models)
+		r.Models = models
+		records = append(records, r)
+	}
+	return records, nil
 }
 
 func (s *DB) GetFearGreedHistory(source string, days int) ([]FearGreedPoint, error) {

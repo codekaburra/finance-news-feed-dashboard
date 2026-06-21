@@ -12,6 +12,7 @@ import (
 	"newsbot/output"
 	"newsbot/pipeline"
 	"newsbot/store"
+	"newsbot/translate"
 )
 
 func telegramConfigured(cfg Config) bool {
@@ -22,10 +23,11 @@ func telegramConfigured(cfg Config) bool {
 }
 
 func main() {
-	fetch   := flag.Bool("fetch",   false, "Fetch articles and market data, write digest")
-	notify_ := flag.Bool("notify",  false, "Send latest digest to Telegram")
-	serve   := flag.Bool("serve",   false, "Start the dashboard HTTP server")
-	doAnalyze := flag.Bool("analyze", false, "Analyze latest digest with phi4 via Ollama")
+	fetch      := flag.Bool("fetch",     false, "Fetch articles and market data, write digest")
+	notify_    := flag.Bool("notify",    false, "Send latest digest to Telegram")
+	serve      := flag.Bool("serve",     false, "Start the dashboard HTTP server")
+	doAnalyze  := flag.Bool("analyze",   false, "Analyze latest digest with phi4 via Ollama")
+	doTranslate := flag.Bool("translate", false, "Translate & extract keywords for articles missing ZH summary")
 	flag.Parse()
 
 	cfg := LoadConfig()
@@ -36,7 +38,7 @@ func main() {
 	}
 	defer db.Close()
 
-	if !*fetch && !*notify_ && !*serve && !*doAnalyze {
+	if !*fetch && !*notify_ && !*serve && !*doAnalyze && !*doTranslate {
 		log.Println("No flags provided. Use --fetch, --notify, --serve (combinable).")
 		flag.Usage()
 		return
@@ -91,6 +93,28 @@ func main() {
 		}
 	}
 
+	if *doTranslate {
+		d, err := output.LoadLatest(cfg.OutputDir)
+		if err != nil {
+			log.Fatalf("load latest digest: %v", err)
+		}
+		pending := 0
+		for _, a := range d.Articles {
+			if a.SummaryZH == "" || len(a.Keywords) == 0 {
+				pending++
+			}
+		}
+		log.Printf("Translating & extracting keywords for %d articles…", pending)
+		d.Articles = translate.EnrichDigest(d.Articles, func(i, total int) {
+			log.Printf("  [%d/%d] done", i, total)
+		})
+		if _, err := output.WriteDigest(cfg.OutputDir, *d); err != nil {
+			log.Printf("write digest after translate: %v", err)
+		} else {
+			log.Println("Translation complete.")
+		}
+	}
+
 	if *doAnalyze {
 		d, err := output.LoadLatest(cfg.OutputDir)
 		if err != nil {
@@ -115,6 +139,9 @@ func main() {
 			} else {
 				for _, m := range a.Models {
 					log.Printf("[%s] sentiment: %s | %s", m.Model, m.Sentiment, m.SummaryEN)
+				}
+				if err := db.SaveAnalysis(len(todayArticles), a.Models); err != nil {
+					log.Printf("save analysis history: %v", err)
 				}
 			}
 		}

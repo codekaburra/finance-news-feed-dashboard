@@ -85,6 +85,16 @@ func Start(port int, outputDir string, db *store.DB) {
 		json.NewEncoder(w).Encode(points)
 	})
 
+	mux.HandleFunc("/api/history/analysis", func(w http.ResponseWriter, r *http.Request) {
+		records, err := db.GetAnalysisHistory(30)
+		if err != nil {
+			http.Error(w, `{"error":"db error"}`, http.StatusInternalServerError)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(records)
+	})
+
 	mux.HandleFunc("/api/schedule", func(w http.ResponseWriter, r *http.Request) {
 		switch r.Method {
 		case http.MethodGet:

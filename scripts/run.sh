@@ -32,8 +32,12 @@ get_interval() {
 
 while true; do
   INTERVAL=$(get_interval)
-  echo "[$(date '+%Y-%m-%d %H:%M')] Fetching + analyzing (interval: ${INTERVAL}h)..."
-  "$BINARY" --fetch --analyze
+  echo "[$(date '+%Y-%m-%d %H:%M')] Fetching (interval: ${INTERVAL}h)..."
+  "$BINARY" --fetch
+  echo "[$(date '+%Y-%m-%d %H:%M')] Translating & extracting keywords..."
+  "$BINARY" --translate
+  echo "[$(date '+%Y-%m-%d %H:%M')] Analyzing..."
+  "$BINARY" --analyze
   echo "[$(date '+%Y-%m-%d %H:%M')] Done. Next run in ${INTERVAL} hours."
   sleep $(( INTERVAL * 60 * 60 ))
 done

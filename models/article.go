@@ -9,6 +9,8 @@ type Article struct {
 	Source      string    `json:"source"`
 	PublishedAt time.Time `json:"published_at"`
 	Summary     string    `json:"summary,omitempty"`
+	SummaryZH   string    `json:"summary_zh,omitempty"`
+	Keywords    []string  `json:"keywords,omitempty"`
 	Tickers     []string  `json:"tickers,omitempty"`
 	AssetType   string    `json:"asset_type,omitempty"` // "crypto", "stock", "general"
 }
